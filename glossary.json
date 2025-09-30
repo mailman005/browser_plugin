@@ -1,0 +1,70 @@
+[
+  {
+    "original": "Home",
+    "translation": "홈"
+  },
+  {
+    "original": "Dashboard",
+    "translation": "대시보드"
+  },
+  {
+    "original": "Project",
+    "translation": "프로젝트"
+  },
+  {
+    "original": "Dataset",
+    "translation": "데이터셋"
+  },
+  {
+    "original": "Recipe",
+    "translation": "레시피"
+  },
+  {
+    "original": "Flow",
+    "translation": "플로우"
+  },
+  {
+    "original": "Model",
+    "translation": "모델"
+  },
+  {
+    "original": "Scenario",
+    "translation": "시나리오"
+  },
+  {
+    "original": "Notebook",
+    "translation": "노트북"
+  },
+  {
+    "original": "Analysis",
+    "translation": "분석"
+  },
+  {
+    "original": "배우다",
+    "translation": "학습공간"
+  },
+  {
+    "original": "Learn",
+    "translation": "학습공간"
+  },
+  {
+    "original": "데이터 준비",
+    "translation": "데이터 전처리"
+  },
+  {
+    "original": "시각화",
+    "translation": "차트"
+  },
+  {
+    "original": "기계 학습",
+    "translation": "머신러닝"
+  },
+  {
+    "original": "예측",
+    "translation": "예측 모델"
+  },
+  {
+    "original": "배포",
+    "translation": "운영 배포"
+  }
+]

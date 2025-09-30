@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "다타이쿠 번역 개선기",
+  "version": "1.0",
+  "description": "다타이쿠 페이지의 한글 번역을 글로서리 기반으로 개선합니다",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "*://*.dataiku.com/*",
+    "http://140.238.30.49:11000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["*://*.dataiku.com/*", "http://140.238.30.49:11000/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "다타이쿠 번역 개선기"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

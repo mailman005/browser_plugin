@@ -1,0 +1,292 @@
+*** 파일 시작: feature-dataiku-glossary.patch ***
+*** a/manifest.json
+--- /dev/null
++++ b/manifest.json
+@@ -0,0 +1,57 @@
++{
++  "manifest_version": 3,
++  "name": "SaaS Glossary — Dataiku Edition",
++  "version": "0.2.0",
++  "description": "Dataiku 페이지에서만 동작하는 용어 덮어쓰기. 예) ‘배우다’ → ‘학습공간’.",
++  "icons": {
++    "16": "icon16.png",
++    "32": "icon32.png",
++    "128": "icon128.png"
++  },
++  "permissions": ["storage", "scripting"],
++  "host_permissions": [
++    "*://*.dataiku.com/*",
++    "*://*.dataiku.*/*",
++    "*://140.238.30.49:*/*",
++    "*://130.162.148.153:*/*",
++    "http://localhost:*/*",
++    "https://localhost:*/*"
++  ],
++  "action": {
++    "default_title": "SaaS Glossary",
++    "default_popup": "popup.html"
++  },
++  "content_scripts": [
++    {
++      "matches": [
++        "*://*.dataiku.com/*",
++        "*://*.dataiku.*/*",
++        "*://140.238.30.49:*/*",
++        "*://130.162.148.153:*/*",
++        "http://localhost:*/*",
++        "https://localhost:*/*"
++      ],
++      "js": ["content.js"],
++      "run_at": "document_idle",
++      "all_frames": true
++    }
++  ],
++  "options_ui": {
++    "page": "popup.html",
++    "open_in_tab": false
++  }
++}
+*** a/popup.html
+--- /dev/null
++++ b/popup.html
+@@ -0,0 +1,54 @@
++<!doctype html>
++<html lang="ko">
++<head>
++  <meta charset="utf-8" />
++  <title>SaaS Glossary</title>
++  <style>
++    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", Arial, sans-serif; margin: 14px; width: 320px; }
++    h1 { font-size: 16px; margin: 0 0 8px; }
++    .row { margin: 8px 0; }
++    textarea { width: 100%; height: 120px; font-family: ui-monospace, Consolas, monospace; }
++    button { padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; cursor: pointer; }
++    .muted { color: #666; font-size: 12px; }
++    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #f3f4f6; margin-left: 6px; font-size: 11px; }
++  </style>
++  </head>
++<body>
++  <h1>Glossary <span id="scope" class="pill">Dataiku only</span></h1>
++  <div class="row"><div class="muted">아래 JSON 규칙을 저장하면 즉시 적용됩니다.</div></div>
++  <div class="row"><textarea id="jsonArea"></textarea></div>
++  <div class="row">
++    <button id="saveBtn">저장</button>
++    <button id="exportBtn">JSON 내보내기</button>
++    <input id="fileInput" type="file" accept=".json" style="display:none" />
++    <button id="importBtn">JSON 가져오기</button>
++  </div>
++  <div class="row muted" id="status"></div>
++  <script src="popup.js"></script>
++</body>
++</html>
+*** a/popup.js
+--- /dev/null
++++ b/popup.js
+@@ -0,0 +1,71 @@
++const DEFAULT_GLOSSARY = [
++  { original: "배우다", translation: "학습공간" },
++  { original: "Learn",  translation: "학습공간" }
++];
++
++function loadGlossary() {
++  return new Promise(resolve => {
++    chrome.storage.sync.get({ glossary: DEFAULT_GLOSSARY }, (data) => {
++      resolve(data.glossary || DEFAULT_GLOSSARY);
++    });
++  });
++}
++
++function saveGlossary(glossary) {
++  return new Promise(resolve => {
++    chrome.storage.sync.set({ glossary }, () => resolve());
++  });
++}
++
++function setStatus(msg) {
++  document.getElementById("status").textContent = msg;
++  setTimeout(() => (document.getElementById("status").textContent = ""), 1500);
++}
++
++(async function init() {
++  const area = document.getElementById("jsonArea");
++  const fileInput = document.getElementById("fileInput");
++  const glossary = await loadGlossary();
++  area.value = JSON.stringify(glossary, null, 2);
++
++  document.getElementById("saveBtn").addEventListener("click", async () => {
++    try {
++      const parsed = JSON.parse(area.value);
++      if (!Array.isArray(parsed)) throw new Error("배열(JSON Array)이어야 합니다.");
++      await saveGlossary(parsed);
++      setStatus("✅ 저장 완료 (즉시 적용)");
++    } catch (e) { setStatus("❌ JSON 오류: " + e.message); }
++  });
++
++  document.getElementById("exportBtn").addEventListener("click", async () => {
++    const current = await loadGlossary();
++    const blob = new Blob([JSON.stringify(current, null, 2)], { type: "application/json" });
++    const url = URL.createObjectURL(blob);
++    const a = Object.assign(document.createElement("a"), { href: url, download: "glossary.json" });
++    document.body.appendChild(a); a.click(); a.remove();
++    URL.revokeObjectURL(url);
++  });
++
++  document.getElementById("importBtn").addEventListener("click", () => fileInput.click());
++  fileInput.addEventListener("change", async (e) => {
++    const f = e.target.files?.[0]; if (!f) return;
++    const text = await f.text();
++    try {
++      const parsed = JSON.parse(text);
++      if (!Array.isArray(parsed)) throw new Error("배열(JSON Array)이어야 합니다.");
++      await saveGlossary(parsed);
++      area.value = JSON.stringify(parsed, null, 2);
++      setStatus("📥 가져오기 완료 (즉시 적용)");
++    } catch (err) { setStatus("❌ JSON 오류: " + err.message); }
++  });
++})();
+*** a/content.js
+--- /dev/null
++++ b/content.js
+@@ -0,0 +1,173 @@
++function isDataikuPage() {
++  const h = location.hostname;
++  const hostOK =
++    h.includes("dataiku") ||
++    h === "140.238.30.49" ||
++    h === "130.162.148.153" ||
++    h === "localhost";
++  return hostOK;
++}
++if (!isDataikuPage()) {
++  console.debug("[Glossary] Not a Dataiku page. Skipping.");
++} else {
++  console.debug("[Glossary] Dataiku page detected. Starting.");
++  startGlossary();
++}
++
++const DEFAULT_GLOSSARY = [
++  { original: "배우다", translation: "학습공간" },
++  { original: "Learn",  translation: "학습공간" }
++];
++
++async function loadGlossary() {
++  return new Promise((resolve) => {
++    try {
++      chrome.storage.sync.get({ glossary: DEFAULT_GLOSSARY }, (data) => {
++        resolve(data.glossary || DEFAULT_GLOSSARY);
++      });
++    } catch {
++      resolve(DEFAULT_GLOSSARY);
++    }
++  });
++}
++
++function buildKoreanBoundaryRegex(term) {
++  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++  return new RegExp(`(?<![가-힣])${escaped}(?![가-힣])`, "g");
++}
++function buildLatinWordRegex(term) {
++  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++  return new RegExp(`\\b${escaped}\\b`, "g");
++}
++function isEditableNode(node) {
++  const p = node.parentNode;
++  if (!p || p.nodeType !== 1) return false;
++  const tag = p.nodeName.toLowerCase();
++  if (["script", "style", "noscript", "textarea", "input"].includes(tag)) return false;
++  return true;
++}
++function compileRules(glossary) {
++  return glossary.map(({ original, translation }) => {
++    const hasHangul = /[가-힣]/.test(original);
++    const rx = hasHangul ? buildKoreanBoundaryRegex(original) : buildLatinWordRegex(original);
++    return { rx, to: translation, original };
++  });
++}
++function replaceInTextNode(node, rules) {
++  if (!node || node.nodeType !== Node.TEXT_NODE) return;
++  if (!isEditableNode(node)) return;
++  let text = node.nodeValue;
++  let changed = false;
++  for (const rule of rules) {
++    if (rule.rx.test(text)) {
++      text = text.replace(rule.rx, rule.to);
++      changed = true;
++    }
++    rule.rx.lastIndex = 0;
++  }
++  if (changed) node.nodeValue = text;
++}
++function fixGoogleFontWrapped(rules, root = document.body) {
++  const fonts = root.querySelectorAll('font[dir="auto"], font[style*="vertical-align"]');
++  fonts.forEach(fontEl => {
++    const walker = document.createTreeWalker(fontEl, NodeFilter.SHOW_TEXT, null);
++    let node;
++    while ((node = walker.nextNode())) {
++      replaceInTextNode(node, rules);
++    }
++  });
++}
++function replaceEverywhere(rules, root = document.body) {
++  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
++  let node;
++  while ((node = walker.nextNode())) {
++    replaceInTextNode(node, rules);
++  }
++  fixGoogleFontWrapped(rules, root);
++}
++function schedulePasses(rules) {
++  replaceEverywhere(rules);
++  const delays = [300, 900, 2000, 4000, 7000, 12000];
++  delays.forEach(ms => setTimeout(() => replaceEverywhere(rules), ms));
++}
++function observeMutations(rules) {
++  let timer = null;
++  const debounced = () => {
++    if (timer) clearTimeout(timer);
++    timer = setTimeout(() => replaceEverywhere(rules), 150);
++  };
++  const obs = new MutationObserver((muts) => {
++    for (const m of muts) {
++      if (m.type === "childList" || m.type === "characterData") {
++        debounced();
++        break;
++      }
++    }
++  });
++  obs.observe(document.documentElement, {
++    childList: true,
++    characterData: true,
++    subtree: true
++  });
++}
++async function startGlossary() {
++  const glossary = await loadGlossary();
++  const rules = compileRules(glossary);
++  schedulePasses(rules);
++  observeMutations(rules);
++  const reapply = () => replaceEverywhere(rules);
++  window.addEventListener("load", () => setTimeout(reapply, 500));
++  document.addEventListener("readystatechange", () => {
++    if (document.readyState === "complete") setTimeout(reapply, 500);
++  });
++  let lastHref = location.href;
++  setInterval(() => {
++    if (location.href !== lastHref) {
++      lastHref = location.href;
++      setTimeout(reapply, 400);
++      setTimeout(reapply, 1500);
++    }
++  }, 300);
++}
+*** a/.gitignore
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,6 @@
++.DS_Store
++node_modules/
++dist/
++*.zip
++*.crx
++glossary.json
+*** 파일 끝 ***
